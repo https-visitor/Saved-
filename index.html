@@ -686,26 +686,40 @@
 
     <!-- FIREBASE CONFIG SETTINGS MODAL -->
     <div class="modal" id="firebaseModal" onclick="if(event.target===this) app.closeModal('firebaseModal')">
-        <div class="modal-content" style="max-width: 520px;">
+        <div class="modal-content" style="max-width: 550px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
                 <h3 style="font-size: 1.08rem; font-weight: 800;">
-                    <i class="fa-solid fa-fire gradient-text"></i> Firebase Server Configuration
+                    <i class="fa-solid fa-fire gradient-text"></i> Firebase Servers & 1-Click Switch
                 </h3>
                 <button class="btn-glass" style="padding: 6px 11px;" onclick="app.closeModal('firebaseModal')">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
-            <p style="font-size: 0.76rem; color: var(--text-secondary); margin-bottom: 14px;">
-                Apne naye Firebase Project ka Config yahan paste karein ya neeche fields bharein. Save karne par app naye database se connect ho jayega.
+
+            <!-- SAVED FIREBASE HISTORY -->
+            <div style="margin-bottom: 14px;">
+                <label style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--accent-green); margin-bottom: 8px;">
+                    <i class="fa-solid fa-clock-rotate-left"></i> Saved Firebase History (Click "Switch" to Connect)
+                </label>
+                <div id="firebaseHistoryList" style="display: flex; flex-direction: column; gap: 8px; max-height: 185px; overflow-y: auto;"></div>
+            </div>
+
+            <hr style="border: 0; border-top: 1px solid var(--border-glass); margin: 14px 0;">
+
+            <p style="font-size: 0.78rem; font-weight: 700; color: var(--text-primary); margin-bottom: 8px;">
+                <i class="fa-solid fa-plus-circle" style="color: var(--accent-purple);"></i> Add New Firebase Server
             </p>
 
-            <!-- Quick JSON / JS Snippet Paste Box -->
             <div class="form-group">
                 <label style="color: var(--accent-gold);">⚡ Quick Paste (Firebase Console se copy kiya config paste karein)</label>
-                <textarea id="fbRawPaste" class="form-control" rows="3" style="font-size: 0.78rem; font-family: monospace;" placeholder='Paste: { apiKey: "...", authDomain: "...", databaseURL: "...", projectId: "..." }' oninput="app.parseFirebaseSnippet(this.value)"></textarea>
+                <textarea id="fbRawPaste" class="form-control" rows="2" style="font-size: 0.78rem; font-family: monospace;" placeholder='Paste: { apiKey: "...", authDomain: "...", databaseURL: "...", projectId: "..." }' oninput="app.parseFirebaseSnippet(this.value)"></textarea>
             </div>
 
             <form onsubmit="event.preventDefault(); app.saveFirebaseConfig();">
+                <div class="form-group">
+                    <label>Server Name (Optional — Pehchan ke liye)</label>
+                    <input type="text" id="fbServerName" class="form-control" placeholder="e.g. Personal Vault 2, Backup Server...">
+                </div>
                 <div class="form-group">
                     <label>apiKey *</label>
                     <input type="text" id="fbApiKey" class="form-control" placeholder="AIzaSy..." required>
@@ -741,10 +755,7 @@
 
                 <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px;">
                     <button type="submit" class="btn-gradient" style="flex: 1; padding: 11px;">
-                        <i class="fa-solid fa-plug-circle-check"></i> Save & Connect Firebase
-                    </button>
-                    <button type="button" class="btn-glass" style="padding: 11px 14px; color: var(--accent-red);" onclick="app.resetFirebaseConfig()">
-                        Reset Default
+                        <i class="fa-solid fa-floppy-disk"></i> Save to History & Switch
                     </button>
                 </div>
             </form>
@@ -1400,15 +1411,119 @@
                 });
             },
 
+            getSavedFirebaseHistory() {
+                let history = [];
+                try {
+                    const raw = localStorage.getItem('rudra_firebase_history');
+                    if (raw) history = JSON.parse(raw);
+                } catch (e) {}
+
+                if (!history.some(item => item.projectId === DEFAULT_FIREBASE_CONFIG.projectId)) {
+                    history.unshift({
+                        serverName: 'Default Server (Saurabh Admin)',
+                        ...DEFAULT_FIREBASE_CONFIG,
+                        lastUsed: Date.now()
+                    });
+                    localStorage.setItem('rudra_firebase_history', JSON.stringify(history));
+                }
+
+                if (activeFirebaseConfig && activeFirebaseConfig.projectId) {
+                    if (!history.some(item => item.projectId === activeFirebaseConfig.projectId)) {
+                        history.push({
+                            serverName: activeFirebaseConfig.serverName || activeFirebaseConfig.projectId,
+                            ...activeFirebaseConfig,
+                            lastUsed: Date.now()
+                        });
+                        localStorage.setItem('rudra_firebase_history', JSON.stringify(history));
+                    }
+                }
+                return history;
+            },
+
+            renderFirebaseHistory() {
+                const container = document.getElementById('firebaseHistoryList');
+                if (!container) return;
+                const history = this.getSavedFirebaseHistory();
+
+                container.innerHTML = history.map((item, idx) => {
+                    const isActive = item.projectId === activeFirebaseConfig.projectId && item.databaseURL === activeFirebaseConfig.databaseURL;
+                    const isDefault = item.projectId === DEFAULT_FIREBASE_CONFIG.projectId;
+                    const title = this.escapeHtml(item.serverName || item.projectId);
+
+                    return `
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: ${isActive ? 'rgba(16, 185, 129, 0.12)' : 'rgba(255,255,255,0.04)'}; border: 1px solid ${isActive ? 'var(--accent-green)' : 'var(--border-glass)'};">
+                            <div style="min-width: 0; flex: 1;">
+                                <div style="font-size: 0.84rem; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                    ${isActive ? '🟢' : '⚪'} ${title}
+                                </div>
+                                <div style="font-size: 0.7rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                    ID: ${this.escapeHtml(item.projectId)}
+                                </div>
+                            </div>
+                            <div style="display: flex; gap: 6px; flex-shrink: 0;">
+                                ${isActive 
+                                    ? `<span style="font-size: 0.72rem; font-weight: 800; color: var(--accent-green); padding: 5px 10px; background: rgba(16,185,129,0.15); border-radius: 8px;">Connected</span>`
+                                    : `<button type="button" class="btn-gradient" style="padding: 6px 12px; font-size: 0.74rem; border-radius: 8px;" onclick="app.switchFirebaseServer(${idx})">
+                                        <i class="fa-solid fa-bolt"></i> Switch
+                                       </button>`
+                                }
+                                ${!isDefault ? `
+                                    <button type="button" class="btn-glass" style="padding: 6px 9px; font-size: 0.74rem; border-radius: 8px; color: var(--accent-red);" title="Remove" onclick="app.deleteFirebaseFromHistory(${idx})">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            },
+
+            switchFirebaseServer(index) {
+                const history = this.getSavedFirebaseHistory();
+                const target = history[index];
+                if (!target) return;
+
+                target.lastUsed = Date.now();
+                localStorage.setItem('rudra_firebase_history', JSON.stringify(history));
+                localStorage.setItem('rudra_custom_firebase_config', JSON.stringify(target));
+                localStorage.removeItem('rudra_drive_username');
+
+                this.showToast(`⚡ Switching to "${target.serverName || target.projectId}"...`);
+                setTimeout(() => location.reload(), 700);
+            },
+
+            deleteFirebaseFromHistory(index) {
+                const history = this.getSavedFirebaseHistory();
+                const target = history[index];
+                if (!target) return;
+
+                if (confirm(`"${target.serverName || target.projectId}" ko saved history se hatayein?`)) {
+                    const wasActive = target.projectId === activeFirebaseConfig.projectId;
+                    history.splice(index, 1);
+                    localStorage.setItem('rudra_firebase_history', JSON.stringify(history));
+
+                    if (wasActive) {
+                        localStorage.removeItem('rudra_custom_firebase_config');
+                        localStorage.removeItem('rudra_drive_username');
+                        location.reload();
+                    } else {
+                        this.renderFirebaseHistory();
+                        this.showToast('🗑️ Server removed from history.');
+                    }
+                }
+            },
+
             openFirebaseModal() {
+                this.renderFirebaseHistory();
                 document.getElementById('fbRawPaste').value = '';
-                document.getElementById('fbApiKey').value = activeFirebaseConfig.apiKey || '';
-                document.getElementById('fbDatabaseURL').value = activeFirebaseConfig.databaseURL || '';
-                document.getElementById('fbProjectId').value = activeFirebaseConfig.projectId || '';
-                document.getElementById('fbAuthDomain').value = activeFirebaseConfig.authDomain || '';
-                document.getElementById('fbStorageBucket').value = activeFirebaseConfig.storageBucket || '';
-                document.getElementById('fbSenderId').value = activeFirebaseConfig.messagingSenderId || '';
-                document.getElementById('fbAppId').value = activeFirebaseConfig.appId || '';
+                document.getElementById('fbServerName').value = '';
+                document.getElementById('fbApiKey').value = '';
+                document.getElementById('fbDatabaseURL').value = '';
+                document.getElementById('fbProjectId').value = '';
+                document.getElementById('fbAuthDomain').value = '';
+                document.getElementById('fbStorageBucket').value = '';
+                document.getElementById('fbSenderId').value = '';
+                document.getElementById('fbAppId').value = '';
                 this.openModal('firebaseModal');
             },
 
@@ -1430,17 +1545,26 @@
                         document.getElementById(fieldMap[k]).value = match[1].trim();
                     }
                 });
+                const projId = document.getElementById('fbProjectId').value;
+                if (projId && !document.getElementById('fbServerName').value) {
+                    document.getElementById('fbServerName').value = projId;
+                }
             },
 
             saveFirebaseConfig() {
+                const projectId = document.getElementById('fbProjectId').value.trim();
+                const serverName = document.getElementById('fbServerName').value.trim() || projectId;
+
                 const newConfig = {
+                    serverName: serverName,
                     apiKey: document.getElementById('fbApiKey').value.trim(),
                     databaseURL: document.getElementById('fbDatabaseURL').value.trim(),
-                    projectId: document.getElementById('fbProjectId').value.trim(),
+                    projectId: projectId,
                     authDomain: document.getElementById('fbAuthDomain').value.trim(),
                     storageBucket: document.getElementById('fbStorageBucket').value.trim(),
                     messagingSenderId: document.getElementById('fbSenderId').value.trim(),
-                    appId: document.getElementById('fbAppId').value.trim()
+                    appId: document.getElementById('fbAppId').value.trim(),
+                    lastUsed: Date.now()
                 };
 
                 if (!newConfig.apiKey || !newConfig.databaseURL || !newConfig.projectId) {
@@ -1448,19 +1572,20 @@
                     return;
                 }
 
-                localStorage.setItem('rudra_custom_firebase_config', JSON.stringify(newConfig));
-                localStorage.removeItem('rudra_drive_username'); // Purane server ka session clear karein
-                this.showToast('✅ New Firebase Config Saved! Reconnecting...');
-                setTimeout(() => location.reload(), 900);
-            },
-
-            resetFirebaseConfig() {
-                if (confirm('Kya aap default Firebase configuration par wapas jana chahte hain?')) {
-                    localStorage.removeItem('rudra_custom_firebase_config');
-                    localStorage.removeItem('rudra_drive_username');
-                    this.showToast('🔄 Default Firebase restored! Reloading...');
-                    setTimeout(() => location.reload(), 900);
+                const history = this.getSavedFirebaseHistory();
+                const existingIdx = history.findIndex(item => item.projectId === newConfig.projectId);
+                if (existingIdx !== -1) {
+                    history[existingIdx] = newConfig;
+                } else {
+                    history.push(newConfig);
                 }
+
+                localStorage.setItem('rudra_firebase_history', JSON.stringify(history));
+                localStorage.setItem('rudra_custom_firebase_config', JSON.stringify(newConfig));
+                localStorage.removeItem('rudra_drive_username');
+
+                this.showToast(`✅ "${serverName}" Saved & Connecting...`);
+                setTimeout(() => location.reload(), 800);
             },
 
             openModal(id) {
