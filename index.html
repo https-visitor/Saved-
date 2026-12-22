@@ -50,9 +50,27 @@
         body {
             background-color: #020617;
             color: #f8fafc;
+            height: 100vh;
+            height: 100dvh;
+            width: 100vw;
             overflow: hidden;
             user-select: none;
             touch-action: manipulation;
+        }
+        @media (max-width: 767px) {
+            #toolDrawer {
+                height: 30dvh !important;
+                max-height: 240px;
+                min-height: 150px;
+            }
+            #toolDrawer.drawer-expanded {
+                height: 48dvh !important;
+                max-height: 380px;
+            }
+            #canvasViewport {
+                min-height: 35dvh;
+                padding: 8px !important;
+            }
         }
         .glass {
             background: rgba(15, 23, 42, 0.82);
@@ -134,7 +152,7 @@
         }
     </style>
 </head>
-<body class="h-screen w-screen flex flex-col font-sans text-slate-100">
+<body class="h-[100dvh] w-full flex flex-col font-sans text-slate-100 overflow-hidden">
 
     <!-- Floating Brush Cursor Indicator -->
     <div id="brushCursor"></div>
@@ -148,7 +166,7 @@
     <input type="file" id="batchFileInput" multiple accept="image/*" class="hidden">
 
     <!-- ================= BOTTOM ACTION BAR ================= -->
-    <header class="order-last h-14 glass border-t border-white/10 px-2 md:px-5 flex items-center justify-between z-40 shrink-0 gap-1.5 overflow-x-auto no-scrollbar">
+    <header class="order-last min-h-[3.5rem] py-1.5 glass border-t border-white/10 px-2 md:px-5 flex items-center justify-between z-40 shrink-0 gap-1.5 overflow-x-auto no-scrollbar" style="padding-bottom: max(0.375rem, env(safe-area-inset-bottom));">
         <!-- Brand & Project Switcher -->
         <div class="flex items-center gap-2 min-w-0">
             <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-neonPurple via-neonIndigo to-emeraldAccent flex items-center justify-center shadow-lg shadow-purple-500/20 shrink-0">
@@ -188,7 +206,7 @@
                 <i class="fa-solid fa-rotate-right"></i>
             </button>
 
-            <div class="hidden xl:flex items-center gap-1 bg-slate-900/80 px-2 py-1 rounded-xl border border-white/5 ml-1">
+            <div class="hidden sm:flex items-center gap-1 bg-slate-900/80 px-2 py-1 rounded-xl border border-white/5 ml-1">
                 <button onclick="adjustZoom(-0.1)" class="w-6 h-6 rounded-lg hover:bg-slate-700 text-xs text-slate-300"><i class="fa-solid fa-minus"></i></button>
                 <span id="zoomLabel" class="text-xs font-mono w-11 text-center text-slate-300">100%</span>
                 <button onclick="adjustZoom(0.1)" class="w-6 h-6 rounded-lg hover:bg-slate-700 text-xs text-slate-300"><i class="fa-solid fa-plus"></i></button>
@@ -303,11 +321,18 @@
                 <canvas id="mainCanvas" class="block touch-none"></canvas>
             </div>
 
-            <!-- Floating Mobile Quick Zoom -->
-            <div class="md:hidden absolute top-3 right-3 flex items-center gap-1.5 glass px-2.5 py-1 rounded-full text-[11px] z-20">
-                <button onclick="adjustZoom(-0.15)" class="px-1.5 text-slate-300"><i class="fa-solid fa-minus"></i></button>
-                <span id="mobileZoomLabel" class="font-mono text-purple-300">100%</span>
-                <button onclick="adjustZoom(0.15)" class="px-1.5 text-slate-300"><i class="fa-solid fa-plus"></i></button>
+            <!-- Floating Quick Zoom (All Devices) -->
+            <div class="absolute top-3 right-3 flex items-center gap-1.5 glass px-2.5 py-1.5 rounded-full text-xs z-20 shadow-xl border border-purple-500/30">
+                <button onclick="adjustZoom(-0.15)" title="Zoom Out" class="w-7 h-7 rounded-full bg-slate-800/80 hover:bg-purple-600/40 text-slate-200 flex items-center justify-center transition">
+                    <i class="fa-solid fa-minus"></i>
+                </button>
+                <span id="mobileZoomLabel" class="font-mono text-purple-300 min-w-[42px] text-center font-semibold">100%</span>
+                <button onclick="adjustZoom(0.15)" title="Zoom In" class="w-7 h-7 rounded-full bg-slate-800/80 hover:bg-purple-600/40 text-slate-200 flex items-center justify-center transition">
+                    <i class="fa-solid fa-plus"></i>
+                </button>
+                <button onclick="fitCanvasToScreen()" title="Fit to Screen" class="w-7 h-7 rounded-full bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 flex items-center justify-center transition">
+                    <i class="fa-solid fa-expand"></i>
+                </button>
             </div>
 
             <!-- Active Mode Banner -->
@@ -863,11 +888,11 @@
         }
 
         function fitCanvasToScreen() {
-            const pad = window.innerWidth < 768 ? 32 : 80;
-            const availW = Math.max(100, canvasViewport.clientWidth - pad);
-            const availH = Math.max(100, canvasViewport.clientHeight - pad);
+            const pad = window.innerWidth < 768 ? 20 : 80;
+            const availW = Math.max(80, canvasViewport.clientWidth - pad);
+            const availH = Math.max(80, canvasViewport.clientHeight - pad);
             const scale = Math.min(availW / state.width, availH / state.height, 1);
-            state.zoom = Math.max(0.15, Math.round(scale * 100) / 100);
+            state.zoom = Math.max(0.1, Math.round(scale * 100) / 100);
             applyCanvasZoom();
         }
 
@@ -1653,8 +1678,9 @@
 
         function toggleMobileDrawerHeight() {
             const d = document.getElementById('toolDrawer'), icon = document.getElementById('drawerExpandIcon');
-            if (d.classList.contains('h-56')) { d.classList.remove('h-56'); d.classList.add('h-80'); icon.className = 'fa-solid fa-chevron-down'; }
-            else { d.classList.remove('h-80'); d.classList.add('h-56'); icon.className = 'fa-solid fa-chevron-up'; }
+            const expanded = d.classList.toggle('drawer-expanded');
+            icon.className = expanded ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-up';
+            setTimeout(() => { if (appMode === 'studio') fitCanvasToScreen(); }, 80);
         }
 
         function renderToolDrawer() {
